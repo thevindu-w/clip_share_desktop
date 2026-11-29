@@ -565,8 +565,6 @@ static int _mkdir_check(const char *path) {
 }
 
 int mkdirs(const char *dir_path) {
-    if (dir_path[0] != '.') return EXIT_FAILURE;  // path must be relative and start with .
-
     if (file_exists(dir_path)) {
         if (is_directory(dir_path, 0) == 1)
             return EXIT_SUCCESS;
@@ -585,7 +583,7 @@ int mkdirs(const char *dir_path) {
         return EXIT_FAILURE;
     }
 
-    for (size_t i = 0; i <= len; i++) {
+    for (size_t i = 1; i <= len; i++) {
         if (path[i] != PATH_SEP && path[i] != 0) continue;
         path[i] = 0;
         if (_mkdir_check(path) != EXIT_SUCCESS) {
