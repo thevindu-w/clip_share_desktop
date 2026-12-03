@@ -470,7 +470,10 @@ static char *get_abs_path(const char *rel_path, size_t rel_path_max_len) {
 static inline int _get_base_name(char *file_name, size_t name_length) {
     const char *base_name = strrchr(file_name, '/');  // path separator is / when communicating
     if (base_name) {
-        base_name++;                                                         // don't want the '/' before the file name
+        base_name++;  // don't want the '/' before the file name
+        if (!*base_name) {
+            return EXIT_FAILURE;
+        }
         memmove(file_name, base_name, strnlen(base_name, name_length) + 1);  // overlapping memory area
     }
     return EXIT_SUCCESS;
@@ -932,7 +935,7 @@ int get_any_v4(socket_t *socket, StatusCallback *callback) {
 int info_v4(socket_t *socket, StatusCallback *callback, char **info_p) {
     size_t length;
     char *info = _get_info_common(socket, &length, callback);
-    if (!info || length < sizeof(INFO_NAME) - 1) {
+    if ((!info) || length < (sizeof(INFO_NAME) - 1)) {
         if (info) {
             free(info);
         }

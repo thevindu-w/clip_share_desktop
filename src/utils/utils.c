@@ -954,7 +954,9 @@ static int url_decode(char *str, uint32_t *len_p) {
     if (strncmp("file://", str, 7)) return EXIT_FAILURE;
     char *ptr1 = str;
     const char *ptr2 = str + 7;
-    if (!ptr2) return EXIT_FAILURE;
+    if (!*ptr2) {
+        return EXIT_FAILURE;
+    }
     do {
         char c;
         if (*ptr2 == '%') {
