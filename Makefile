@@ -34,7 +34,9 @@ CC=gcc
 CPP=cpp
 CFLAGS=-c -pipe --std=gnu11 -fstack-protector -fstack-protector-all -Wall -Wextra -Wdouble-promotion -Wformat=2 -Wformat-nonliteral -Wformat-security -Wnull-dereference -Winit-self -Wmissing-include-dirs -Wswitch-default -Wstrict-overflow=4 -Wconversion -Wfloat-equal -Wshadow -Wpointer-arith -Wundef -Wbad-function-cast -Wcast-qual -Wcast-align -Wwrite-strings -Waggregate-return -Wstrict-prototypes -Wold-style-definition -Wmissing-prototypes -Wredundant-decls -Wnested-externs -Woverlength-strings
 CFLAGS_DEBUG=-g -DDEBUG_MODE
-CPPFLAGS=-I$(SRC_DIR)
+CPPFLAGS?=
+override CPPFLAGS:=-I$(SRC_DIR) $(CPPFLAGS)
+LDFLAGS?=
 VPATH=$(SRC_DIR)
 
 OBJS_C=main.o clients/cli_client.o clients/udp_scan.o clients/common.o proto/selector.o proto/versions.o proto/methods.o utils/utils.o utils/net_utils.o utils/list_utils.o utils/config.o utils/kill_others.o utils/background_sync.o
@@ -44,7 +46,7 @@ OBJS_M=
 OBJS_BIN=
 
 OTHER_DEPENDENCIES=
-LINK_FLAGS_BUILD=
+LINK_FLAGS=$(LDFLAGS)
 
 ifeq ($(OS),Windows_NT)
     detected_OS := Windows
@@ -85,7 +87,7 @@ ifeq ($(detected_OS),Linux)
 	LDLIBS_NO_SSL=-lunistring -lX11 -lXmu -lXt -lXfixes -lpthread -ldl
 	LDLIBS_MHD=-lmicrohttpd
 	LDLIBS_SSL=-lssl -lcrypto
-	LINK_FLAGS_BUILD=-no-pie -Wl,-s,--gc-sections
+	LINK_FLAGS+= -no-pie -Wl,-s,--gc-sections
 else ifeq ($(detected_OS),Windows)
 	OBJS_C+= utils/listener_windows.o utils/win_image.o
 	CFLAGS+= -Wformat-signedness
@@ -94,21 +96,20 @@ else ifeq ($(detected_OS),Windows)
 	LDLIBS_NO_SSL=-l:libunistring.a -l:libpng16.a -l:libz.a -lws2_32 -lgdi32 -lIphlpapi
 	LDLIBS_MHD=-l:libmicrohttpd.a
 	LDLIBS_SSL=-l:libssl.a -l:libcrypto.a -lcrypt32
-	LINK_FLAGS_BUILD=
 	ifeq ($(ARCH),x86_64)
 		CC=clang
 		OBJS_C+= utils/win_load_lib.o
 	else
 		CFLAGS+= -ftree-vrp -Wshift-overflow=2 -Wstringop-overflow=4 -Walloc-zero -Wduplicated-branches -Wduplicated-cond -Wtrampolines -Wjump-misses-init -Wlogical-op -Wvla-larger-than=65536
 		CFLAGS+= -D__USE_MINGW_ANSI_STDIO
-		LDLIBS_NO_SSL+= -lShcore -lUserenv
-		LINK_FLAGS_BUILD+= -no-pie
+		LDLIBS_NO_SSL+= -lShcore -lUserenv -lBcrypt
+		LINK_FLAGS+= -no-pie
 	endif
 	PROGRAM_NAME:=$(PROGRAM_NAME).exe
 	PROGRAM_NAME_NO_SSL:=$(PROGRAM_NAME_NO_SSL).exe
 else ifeq ($(detected_OS),Darwin)
-	CPPFLAGS+= -I$(shell brew --prefix openssl@3)/include -I$(shell brew --prefix)/include
-	LINK_FLAGS_BUILD+= -L$(shell brew --prefix openssl@3)/lib -L$(shell brew --prefix)/lib
+	override CPPFLAGS+= -I$(shell brew --prefix openssl@3)/include -I$(shell brew --prefix)/include
+	LINK_FLAGS+= -L$(shell brew --prefix openssl@3)/lib -L$(shell brew --prefix)/lib
 	OBJS_M=utils/listener_macos.o utils/mac_utils.o
 	ifneq ($(NO_STATUS_ICON),1)
 		OBJS_M+= utils/mac_menu.o
@@ -177,7 +178,7 @@ DIRS:=$(sort $(DIRS))
 
 $(PROGRAM_NAME): $(OBJS) $(OTHER_DEPENDENCIES)
 	@echo CCLD $$'\t' $@
-	@$(CC) $^ $(LINK_FLAGS_BUILD) $(LDLIBS) -o $@
+	@$(CC) $^ $(LINK_FLAGS) $(LDLIBS) -o $@
 	@if [ "${detected_OS}" = 'Windows' ] && [ "${ARCH}" = 'x86_64' ]; then\
 		echo PatchPE $$'\t' $@;\
 		MSYS2_ARG_CONV_EXCL='/DependentLoadFlags' PatchPE.exe $@ /DependentLoadFlags 0x800 >/dev/null;\
@@ -185,7 +186,7 @@ $(PROGRAM_NAME): $(OBJS) $(OTHER_DEPENDENCIES)
 
 $(PROGRAM_NAME_NO_SSL): $(NO_SSL_OBJS) $(OTHER_DEPENDENCIES)
 	@echo CCLD $$'\t' $@
-	@$(CC) $^ $(LINK_FLAGS_BUILD) $(LDLIBS_NO_SSL) -o $@
+	@$(CC) $^ $(LINK_FLAGS) $(LDLIBS_NO_SSL) -o $@
 	@if [ "${detected_OS}" = 'Windows' ] && [ "${ARCH}" = 'x86_64' ]; then\
 		echo PatchPE $$'\t' $@;\
 		MSYS2_ARG_CONV_EXCL='/DependentLoadFlags' PatchPE.exe $@ /DependentLoadFlags 0x800 >/dev/null;\

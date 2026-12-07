@@ -182,7 +182,7 @@ jobs:
 
   Windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     needs:
     - Checks
     - Build-and-Test
@@ -193,6 +193,9 @@ jobs:
         - arch: x86_64
           env: clang-x86_64
           sys: CLANG64
+        - arch: x86
+          env: i686
+          sys: MINGW32
 
     defaults:
       run:
@@ -203,9 +206,7 @@ jobs:
       id: prepare-msys2
       shell: bash
       run: |
-        install_list=" \
-          mingw-w64-${{matrix.target.env}}-libpng \
-          mingw-w64-${{matrix.target.env}}-libunistring \
+        install_list="mingw-w64-${{matrix.target.env}}-libunistring \
           make \
           perl \
           vim \
@@ -213,9 +214,11 @@ jobs:
           unzip"
         if [ "${{ matrix.target.arch }}" = 'x86_64' ]; then
           install_list="mingw-w64-${{matrix.target.env}}-clang \
+          mingw-w64-${{matrix.target.env}}-libpng \
           ${install_list}"
         else
           install_list="mingw-w64-${{matrix.target.env}}-gcc \
+          mingw-w64-${{matrix.target.env}}-zlib \
           mingw-w64-${{matrix.target.env}}-openssl \
           ${install_list}"
         fi
@@ -297,6 +300,40 @@ jobs:
           exit 1
         fi
         mv PatchPE.exe /c/msys64/PatchPE.exe
+
+    - name: Set libpng path
+      if: ${{ matrix.target.arch == 'x86' }}
+      run: |
+        LIBPNG_PATH=/c/msys64/libpng-x86
+        echo LIBPNG_PATH="$LIBPNG_PATH" >> "$GITHUB_ENV"
+        echo CPPFLAGS="-I${LIBPNG_PATH}/include" >> "$GITHUB_ENV"
+        echo LDFLAGS="-L${LIBPNG_PATH}/lib" >> "$GITHUB_ENV"
+
+    - name: Setup libpng
+      if: ${{ matrix.target.arch == 'x86' }}
+      id: cache-libpng
+      uses: actions/cache@v6
+      with:
+        path: C:\msys64\libpng-x86
+        key: libpng-windows-x86
+
+    - name: Build libpng
+      if: ${{ (matrix.target.arch == 'x86') && (steps.cache-libpng.outputs.cache-hit != 'true') }}
+      run: |
+        curl -OL https://github.com/thevindu-w/toolchain-cache/releases/download/libpng/libpng-1.6.59.tar.xz
+        if [ "$(sha256sum -b libpng-1.6.59.tar.xz | cut -d ' ' -f 1)" != \
+            'd80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389' ]; then
+          echo libpng hash mismatch
+          exit 1
+        fi
+        tar -xJf libpng-1.6.59.tar.xz
+        mkdir -p "$LIBPNG_PATH"
+        cd libpng-1.6.59
+        ./configure --prefix="$LIBPNG_PATH" --enable-static --disable-shared --disable-tests --disable-tools
+        make -j4
+        make install
+        cd ..
+        rm -rf libpng-1.6.59*
 
     - name: Setup libmicrohttpd
       id: cache-libmicrohttpd
@@ -541,8 +578,8 @@ jobs:
         echo TITLE="Version ${version}" >> $GITHUB_ENV
         echo FILE_LINUX_AMD64="clip_share_client-${version}-linux-x86_64.tar.gz" >> $GITHUB_ENV
         echo FILE_LINUX_ARM64="clip_share_client-${version}-linux-arm64.tar.gz" >> $GITHUB_ENV
-        # echo FILE_WINDOWS32="clip_share_client-${version}-windows-x86.zip" >> $GITHUB_ENV
-        # echo FILE_WINDOWS32_NO_SSL="clip_share_client-no_ssl-${version}-windows-x86.zip" >> $GITHUB_ENV
+        echo FILE_WINDOWS32="clip_share_client-${version}-windows-x86.zip" >> $GITHUB_ENV
+        echo FILE_WINDOWS32_NO_SSL="clip_share_client-no_ssl-${version}-windows-x86.zip" >> $GITHUB_ENV
         echo FILE_WINDOWS64="clip_share_client-${version}-windows-x86_64.zip" >> $GITHUB_ENV
         echo FILE_WINDOWS64_NO_SSL="clip_share_client-no_ssl-${version}-windows-x86_64.zip" >> $GITHUB_ENV
         echo INSTALLER_WINDOWS="install-windows.bat" >> $GITHUB_ENV
@@ -572,7 +609,7 @@ jobs:
       run: |
         mkdir release
         mv "${{env.FILE_LINUX_AMD64}}" "${{env.FILE_LINUX_ARM64}}" "${{env.FILE_WINDOWS64}}" \
-        "${{env.FILE_WINDOWS64_NO_SSL}}" \
+        "${{env.FILE_WINDOWS64_NO_SSL}}" "${{env.FILE_WINDOWS32_NO_SSL}}" "${{env.FILE_WINDOWS32}}" \
         "${{env.FILE_MACOS}}" *.AppImage release/
         mv "${{env.INSTALLER_WINDOWS}}/${{env.INSTALLER_WINDOWS}}" release/
         mv .github/workflows/resources/clipshare-desktop.conf release/
