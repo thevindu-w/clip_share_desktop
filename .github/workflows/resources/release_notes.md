@@ -14,7 +14,5 @@ ClipShare Desktop Client version <VERSION> with support for protocol versions 1,
 - Installers do **not** need admin or superuser privileges to run.
 
 **Changes:**
-- Add a new option to the tray menu to get data.
-- Add a new configuration option to specify servers to
-	- Auto-send
-	- Get and send from tray menu
+- Create the working directory if it does not exist.
+- Bug fixes and other improvements.
