@@ -520,11 +520,14 @@
 
         function applySettings() {
             const xhr = new XMLHttpRequest();
-            xhr.open('GET', '/settings', false);
+            xhr.open('POST', '/settings', true);
             xhr.send();
-            if (xhr.status != 200) return;
-            const settings = JSON.parse(xhr.response);
-            setSendType(settings.autoDetectSendType);
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState != XMLHttpRequest.DONE) return;
+                if (xhr.status != 200) return;
+                const settings = JSON.parse(xhr.response);
+                setSendType(settings.autoDetectSendType);
+            };
         }
 
         applySettings();
