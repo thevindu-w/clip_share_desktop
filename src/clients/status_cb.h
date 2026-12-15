@@ -40,6 +40,7 @@
 typedef struct _status_callback_params {
     int8_t called;
     struct MHD_Connection *connection;
+    enum MHD_ResponseMemoryMode mem_mode;
 } status_callback_params;
 
 #else

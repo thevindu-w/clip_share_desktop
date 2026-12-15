@@ -91,10 +91,13 @@ static void callback_fn(unsigned int status, const char *msg, size_t len, status
         return;
     }
     params->called = 1;
-    if (!msg) msg = "";
+    if (!msg) {
+        msg = "";
+        params->mem_mode = MHD_RESPMEM_PERSISTENT;
+    }
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wcast-qual"
-    struct MHD_Response *response = MHD_create_response_from_buffer(len, (void *)msg, MHD_RESPMEM_MUST_COPY);
+    struct MHD_Response *response = MHD_create_response_from_buffer(len, (void *)msg, params->mem_mode);
 #pragma GCC diagnostic pop
     MHD_add_response_header(response, "Content-Type", CONTENT_TYPE_TEXT);
     block_iframes(response);
@@ -103,7 +106,7 @@ static void callback_fn(unsigned int status, const char *msg, size_t len, status
 }
 
 static void handle_method(struct MHD_Connection *connection, const char *address, uint8_t method, MethodArgs *args) {
-    status_callback_params params = {.called = 0, .connection = connection};
+    status_callback_params params = {.called = 0, .connection = connection, .mem_mode = MHD_RESPMEM_MUST_COPY};
     switch (method) {
         case METHOD_SEND_TEXT: {
             if (get_copied_type() != COPIED_TYPE_TEXT) {
@@ -147,11 +150,11 @@ static void handle_method(struct MHD_Connection *connection, const char *address
 }
 
 static void handle_scan(struct MHD_Connection *connection) {
-    status_callback_params params = {.called = 0, .connection = connection};
+    status_callback_params params = {.called = 0, .connection = connection, .mem_mode = MHD_RESPMEM_MUST_COPY};
     list2 *server_list = udp_scan();
     if ((!server_list) || server_list->len < 1) {
         if (server_list) free_list(server_list);
-        callback_fn(RESP_OK, "", 0, &params);
+        callback_fn(RESP_OK, NULL, 0, &params);
         return;
     }
     get_server_names(server_list, '\n');
@@ -164,7 +167,7 @@ static void handle_scan(struct MHD_Connection *connection) {
     char *servers = tot_len ? malloc(tot_len) : NULL;
     if (!servers) {
         free_list(server_list);
-        callback_fn(RESP_OK, "", 0, &params);
+        callback_fn(RESP_OK, NULL, 0, &params);
         return;
     }
     char *ptr = servers;
@@ -180,6 +183,7 @@ static void handle_scan(struct MHD_Connection *connection) {
     ptr--;
     *ptr = '\0';
     free_list(server_list);
+    params.mem_mode = MHD_RESPMEM_MUST_FREE;
     callback_fn(RESP_OK, servers, tot_len - 1, &params);
 }
 
