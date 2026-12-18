@@ -156,6 +156,7 @@ extern int64_t convert_eol(char **str_p, int force_lf);
 #define remove_file(filename) remove(filename)
 #define chdir_wrapper(path) chdir(path)
 #define getcwd_wrapper() getcwd(NULL, 0)
+#define get_abs_path(rel_path) realpath(rel_path, NULL)
 
 /**
  * Get a list of copied files and directories as a single string.
@@ -166,6 +167,8 @@ extern int64_t convert_eol(char **str_p, int force_lf);
 extern char *get_copied_files_as_str(int *offset) __attribute__((__malloc__));
 
 #elif defined(_WIN32)
+
+#define get_abs_path(rel_path) _fullpath(NULL, rel_path, 0)
 
 /*
  * A wrapper for chdir() to be platform independent.
@@ -178,7 +181,7 @@ extern int chdir_wrapper(const char *path);
  * the array is at least len bytes long.
  * Returns NULL if the directory couldn't be determined.
  */
-extern char *getcwd_wrapper(void);
+extern char *getcwd_wrapper(void) __attribute__((__malloc__));
 
 /*
  * A wrapper for fopen() to be platform independent.

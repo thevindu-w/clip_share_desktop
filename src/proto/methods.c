@@ -451,17 +451,6 @@ static inline int _is_valid_fname(const char *fname, size_t name_length) {
     return EXIT_SUCCESS;
 }
 
-static char *get_abs_path(const char *rel_path, size_t rel_path_max_len) {
-    char *path = (char *)malloc(cwd_len + rel_path_max_len + 2);  // for PATH_SEP and null terminator
-    if (!path) return NULL;
-    strncpy(path, cwd, cwd_len);
-    size_t p_len = cwd_len;
-    path[p_len++] = PATH_SEP;
-    strncpy(path + p_len, rel_path, rel_path_max_len);
-    path[cwd_len + rel_path_max_len + 1] = 0;  // +1 for PATH_SEP
-    return path;
-}
-
 #if PROTOCOL_MIN <= 1
 /*
  * Get only the base name.
@@ -530,7 +519,7 @@ static inline int _save_image_common(int version, socket_t *socket, StatusCallba
     }
     list2 *dest_files = init_list(1);
     if (!dest_files) return EXIT_FAILURE;
-    char *abs_path = get_abs_path(file_name, 40);
+    char *abs_path = get_abs_path(file_name);
     if (!abs_path) {
         free_list(dest_files);
         return EXIT_FAILURE;
@@ -733,7 +722,7 @@ static char *_check_and_rename(const char *filename, const char *dirname) {
         return NULL;
     }
 
-    char *path = get_abs_path(new_path + 2, name_max_len);  // +2 for ./ (new_path always starts with ./)
+    char *path = get_abs_path(new_path);
     return path;
 }
 
