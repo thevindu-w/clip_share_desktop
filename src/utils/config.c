@@ -180,12 +180,11 @@ static inline void load_file(const char *file_path, data_buffer *buf_ptr) {
         error_exit("Error: malloc failed for certificate file");
     }
     ssize_t sz = (ssize_t)fread(buf, 1, (size_t)len, file_ptr);
+    fclose(file_ptr);
     if (sz < len) {
-        fclose(file_ptr);
         free(buf);
         error_exit("Error: certificate file reading failed");
     }
-    fclose(file_ptr);
     if (buf_ptr->data) free(buf_ptr->data);
     buf_ptr->data = buf;
     buf_ptr->len = (int32_t)len;
@@ -396,6 +395,21 @@ static void parse_line(char *line, config *cfg) {
         if (addr_list == NULL) return;
         if (cfg->available_servers) free_list(cfg->available_servers);
         cfg->available_servers = addr_list;
+    } else if (!strcmp("saved_servers", key)) {
+        if (cfg->saved_servers) {
+            free(cfg->saved_servers);
+        }
+        char *path = NULL;
+        char *tmp_path = expand_path(value);
+        if (tmp_path) {
+            path = get_abs_path(tmp_path);
+        }
+        if (path) {
+            free(tmp_path);
+        } else {
+            path = tmp_path;
+        }
+        cfg->saved_servers = path;
 #ifdef DEBUG_MODE
     } else {
         printf("Unknown key \"%s\"\n", key);
@@ -429,6 +443,7 @@ void parse_conf(config *cfg, const char *file_name) {
     cfg->tray_icon = -1;
     cfg->copied_type_auto = -1;
     cfg->available_servers = NULL;
+    cfg->saved_servers = NULL;
     cfg->bind_addr = htonl(INADDR_LOOPBACK);
 
     if (!file_name) {
@@ -495,5 +510,9 @@ void clear_config(config *cfg) {
     if (cfg->working_dir) {
         free(cfg->working_dir);
         cfg->working_dir = NULL;
+    }
+    if (cfg->saved_servers) {
+        free(cfg->saved_servers);
+        cfg->saved_servers = NULL;
     }
 }

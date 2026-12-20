@@ -55,14 +55,23 @@
         }
 
         .header button {
-            flex: 0.2;
             height: 100%;
-            margin-left: 15px;
-            background-color: #5555FF;
+            margin-left: 10px;
+            cursor: pointer;
+        }
+
+        #btnHist {
+            display: block;
+            width: 48px;
+            background-color: #aaa;
+        }
+
+        #btnScan {
+            flex: 0.2;
+            background-color: #55F;
             color: white;
             font-size: 14pt;
             font-weight: bold;
-            cursor: pointer;
         }
 
         .header label#serverName {
@@ -252,7 +261,13 @@
             <label for="server">SERVER</label>
             <input type="text" id="server" placeholder="192.168.1.2">
             <label id="serverName">Name</label>
-            <button onclick="onScan()">SCAN</button>
+            <button id="btnHist" onclick="onHistory()">
+                <svg xmlns="http://www.w3.org/2000/svg" height="28px" viewBox="0 0 24 22" width="28px" fill="#FFF">
+                    <path
+                        d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
+                </svg>
+            </button>
+            <button id="btnScan" onclick="onScan()">SCAN</button>
         </div>
 
         <div id="output" class="output">
@@ -449,50 +464,68 @@
             overlay.click();
         }
 
+        function renderServerList(data) {
+            if (!data) {
+                alert('No servers found');
+                return;
+            }
+            let servers = data.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s !== ''; });
+            if (servers.length > 1) {
+                while (addrList.childElementCount > 1) {
+                    addrList.removeChild(addrList.lastElementChild);
+                }
+                for (let server of servers) {
+                    let elem = addrList.firstElementChild.cloneNode(true);
+                    let addrName = server.split('=');
+                    elem.firstElementChild.innerText = addrName[0];
+                    if (addrName.length == 2) {
+                        elem.lastElementChild.innerText = addrName[1];
+                    } else {
+                        elem.lastElementChild.style.display = 'none';
+                        elem.firstElementChild.style.flex = 1;
+                    }
+                    elem.style.display = 'flex';
+                    addrList.appendChild(elem);
+                }
+                showPopup(addrList);
+            } else {
+                let addrName = servers[0].split('=');
+                serverInput.value = addrName[0];
+                if (addrName.length > 1) {
+                    serverName.innerText = addrName[1];
+                    serverName.style.display = 'flex';
+                } else {
+                    serverName.style.display = 'none';
+                }
+            }
+        }
+
+        function onHistory() {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", "/history", true);
+            xhr.send();
+            xhr.onreadystatechange = function () {
+                try {
+                    if (xhr.readyState !== XMLHttpRequest.DONE) return;
+                    if (xhr.status != 200) throw Error();
+                    let data = xhr.responseText;
+                    renderServerList(data);
+                } catch (error) {
+                    alert("Getting history failed");
+                }
+            }
+        }
+
         function onScan() {
             const xhr = new XMLHttpRequest();
             xhr.open("POST", "/scan", true);
             xhr.send();
             xhr.onreadystatechange = function () {
                 try {
-                    if (xhr.readyState == XMLHttpRequest.DONE) {
-                        if (xhr.status != 200) {
-                            alert("Scan failed");
-                            return;
-                        }
-                        let data = xhr.responseText;
-                        if (!data) data = '';
-                        if (!data) alert('No servers found');
-                        let servers = data.split(',');
-                        if (servers.length > 1) {
-                            while (addrList.childElementCount > 1) {
-                                addrList.removeChild(addrList.lastElementChild);
-                            }
-                            for (let server of servers) {
-                                let elem = addrList.firstElementChild.cloneNode(true);
-                                let addrName = server.split('\n');
-                                elem.firstElementChild.innerText = addrName[0];
-                                if (addrName.length == 2) {
-                                    elem.lastElementChild.innerText = addrName[1];
-                                } else {
-                                    elem.lastElementChild.style.display = 'none';
-                                    elem.firstElementChild.style.flex = 1;
-                                }
-                                elem.style.display = 'flex';
-                                addrList.appendChild(elem);
-                            }
-                            showPopup(addrList);
-                        } else {
-                            let addrName = servers[0].split('\n');
-                            serverInput.value = addrName[0];
-                            if (addrName.length > 1) {
-                                serverName.innerText = addrName[1];
-                                serverName.style.display = 'flex';
-                            } else {
-                                serverName.style.display = 'none';
-                            }
-                        }
-                    }
+                    if (xhr.readyState !== XMLHttpRequest.DONE) return;
+                    if (xhr.status != 200) throw Error();
+                    let data = xhr.responseText;
+                    renderServerList(data);
                 } catch (error) {
                     alert("Scan failed");
                 }

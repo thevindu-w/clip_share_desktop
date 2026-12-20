@@ -157,7 +157,7 @@ static void handle_scan(struct MHD_Connection *connection) {
         callback_fn(RESP_OK, NULL, 0, &params);
         return;
     }
-    get_server_names(server_list, '\n');
+    get_server_names(server_list, '=');
     size_t tot_len = 0;
     for (uint32_t i = 0; i < server_list->len; i++) {
         const char *addr = server_list->array[i];
@@ -177,7 +177,7 @@ static void handle_scan(struct MHD_Connection *connection) {
         size_t len = strnlen(addr, 64);
         strncpy(ptr, addr, len);
         ptr += len;
-        *ptr = ',';
+        *ptr = '\n';
         ptr++;
     }
     ptr--;
@@ -185,6 +185,41 @@ static void handle_scan(struct MHD_Connection *connection) {
     free_list(server_list);
     params.mem_mode = MHD_RESPMEM_MUST_FREE;
     callback_fn(RESP_OK, servers, tot_len - 1, &params);
+}
+
+static void handle_history(struct MHD_Connection *connection) {
+    status_callback_params params = {.called = 0, .connection = connection, .mem_mode = MHD_RESPMEM_MUST_COPY};
+    if (!configuration.saved_servers) {
+        callback_fn(RESP_OK, NULL, 0, &params);
+        return;
+    }
+    FILE *f = fopen(configuration.saved_servers, "r");
+    if (!f) {
+        callback_fn(RESP_SERVER_ERROR, NULL, 0, &params);
+        return;
+    }
+    int64_t sz = get_file_size(f);
+    if (sz <= 0 || sz > 1048576) {
+        fclose(f);
+        callback_fn(RESP_OK, NULL, 0, &params);
+        return;
+    }
+    size_t tot_len = (size_t)sz;
+    char *servers = malloc(tot_len);
+    if (!servers) {
+        fclose(f);
+        callback_fn(RESP_SERVER_ERROR, NULL, 0, &params);
+        return;
+    }
+    if (fread(servers, 1, tot_len, f) < tot_len) {
+        free(servers);
+        fclose(f);
+        callback_fn(RESP_SERVER_ERROR, NULL, 0, &params);
+        return;
+    }
+    fclose(f);
+    params.mem_mode = MHD_RESPMEM_MUST_FREE;
+    callback_fn(RESP_OK, servers, tot_len, &params);
 }
 
 static MHD_Result_t extract_query_params(void *cls, enum MHD_ValueKind kind, const char *key, const char *value) {
@@ -302,6 +337,9 @@ static MHD_Result_t answer_to_connection(void *cls, struct MHD_Connection *conne
             MHD_add_response_header(response, "Content-Type", CONTENT_TYPE_JSON);
         } else if (!strcmp(url, "/scan")) {
             handle_scan(connection);
+            handled = 1;
+        } else if (!strcmp(url, "/history")) {
+            handle_history(connection);
             handled = 1;
         } else if ((!query.server) || query.display < 0) {
             response = MHD_create_response_from_buffer(0, (void *)empty_resp, MHD_RESPMEM_PERSISTENT);
