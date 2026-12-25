@@ -541,16 +541,6 @@
             e.stopPropagation();
         }
 
-        function setSendType(isAuto) {
-            if (isAuto) {
-                autoTypeRow.style.display = 'flex';
-                manualTypeRow.style.display = 'none';
-            } else {
-                autoTypeRow.style.display = 'none';
-                manualTypeRow.style.display = 'flex';
-            }
-        }
-
         function applySettings() {
             const xhr = new XMLHttpRequest();
             xhr.open('POST', '/settings', true);
@@ -559,7 +549,18 @@
                 if (xhr.readyState != XMLHttpRequest.DONE) return;
                 if (xhr.status != 200) return;
                 const settings = JSON.parse(xhr.response);
-                setSendType(settings.autoDetectSendType);
+
+                if (settings.autoDetectSendType) {
+                    autoTypeRow.style.display = 'flex';
+                    manualTypeRow.style.display = 'none';
+                } else {
+                    autoTypeRow.style.display = 'none';
+                    manualTypeRow.style.display = 'flex';
+                }
+
+                if (!settings.hasHistory) {
+                    document.getElementById('btnHist').style.display = 'none';
+                }
             };
         }
 

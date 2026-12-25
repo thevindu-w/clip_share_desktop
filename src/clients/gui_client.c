@@ -328,8 +328,8 @@ static MHD_Result_t answer_to_connection(void *cls, struct MHD_Connection *conne
         char handled = 0;
         if (!strcmp(url, "/settings")) {
             char settings[64];
-            if (snprintf_check(settings, sizeof(settings), "{\"autoDetectSendType\":%hhi}",
-                               configuration.copied_type_auto)) {
+            if (snprintf_check(settings, sizeof(settings), "{\"autoDetectSendType\":%hhi,\"hasHistory\":%hhi}",
+                               configuration.copied_type_auto, configuration.saved_servers != NULL)) {
                 snprintf(settings, sizeof(settings), "{}");
             }
             response = MHD_create_response_from_buffer(strnlen(settings, sizeof(settings) - 1), (void *)settings,
