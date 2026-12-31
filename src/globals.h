@@ -22,10 +22,6 @@
 #include <stdint.h>
 #include <utils/config.h>
 
-#ifndef NO_WEB
-#include <microhttpd.h>
-#endif
-
 #define CONFIG_FILE "clipshare-desktop.conf"
 
 extern config configuration;
@@ -39,10 +35,6 @@ extern char *pending_data;
 
 #if defined(__linux__) || defined(__APPLE__)
 extern const char *global_prog_name;
-#endif
-
-#ifndef NO_WEB
-extern struct MHD_Daemon *http_daemon;
 #endif
 
 #endif  // GLOBALS_H_

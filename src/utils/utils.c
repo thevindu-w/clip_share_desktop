@@ -57,7 +57,7 @@
 #endif
 
 #ifndef NO_WEB
-#include <microhttpd.h>
+#include <clients/gui_client.h>
 #endif
 
 #define MAX_RECURSE_DEPTH 256
@@ -198,10 +198,7 @@ void cleanup(void) {
 #endif
     cleanup_listener();
 #ifndef NO_WEB
-    if (http_daemon) {
-        MHD_stop_daemon(http_daemon);
-        http_daemon = NULL;
-    }
+    cleanup_web();
 #endif
     if (error_log_file) {
         free(error_log_file);

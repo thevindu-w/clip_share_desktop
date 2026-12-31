@@ -31,6 +31,7 @@
 #include <string.h>
 #include <strings.h>
 #include <utils/net_utils.h>
+#include <utils/unistr_wrap.h>
 #include <utils/utils.h>
 
 #ifdef __linux__
@@ -48,7 +49,7 @@
 #include <winsock2.h>
 #endif
 
-struct MHD_Daemon *http_daemon = NULL;
+#define LINE_MAX_LEN 2048
 
 extern char page_html[];
 extern unsigned int page_html_len;
@@ -56,6 +57,9 @@ extern unsigned int page_html_len;
 static const char *CONTENT_TYPE_TEXT = "text/plain";
 static const char *CONTENT_TYPE_HTML = "text/html";
 static const char *CONTENT_TYPE_JSON = "application/json";
+
+static struct MHD_Daemon *http_daemon = NULL;
+static list2 *saved_servers = NULL;
 
 typedef struct _get_query_params {
     char *server;
@@ -104,6 +108,106 @@ static void callback_fn(unsigned int status, const char *msg, size_t len, status
     MHD_queue_response(params->connection, status, response);
     MHD_destroy_response(response);
 }
+
+static void _load_saved_servers(void) {
+    FILE *f = fopen(configuration.saved_servers, "r");
+    if (!f) {
+        return;
+    }
+    list2 *servers = init_list(2);
+    char line[LINE_MAX_LEN + 1];
+    while (fgets(line, LINE_MAX_LEN, f)) {
+        line[LINE_MAX_LEN] = 0;
+        size_t len = strnlen(line, LINE_MAX_LEN);
+        if (len == 0) {
+            continue;
+        }
+        if (u8_check((uint8_t *)line, len + 1)) {
+            fclose(f);
+            free_list(servers);
+            return;
+        }
+        char *ptr = strchr(line, '=');
+        if (ptr) {
+            *ptr = '\0';
+        } else {
+            ptr = line + strlen(line);
+        }
+        ptr--;
+        while (ptr >= line && *ptr <= ' ') {
+            *ptr = '\0';
+            ptr--;
+        }
+        if (line[0] == 0) {
+            continue;
+        }
+        int8_t dup = 0;
+        for (uint32_t i = 0; i < servers->len; i++) {
+            if (!strcmp(line, servers->array[i])) {
+                dup = 1;
+                break;
+            }
+        }
+        if (!dup) {
+            append(servers, strdup(line));
+        }
+    }
+    fclose(f);
+    saved_servers = servers;
+}
+
+static void _check_save(const char *addr) {
+    if (!saved_servers) {
+        _load_saved_servers();
+        if (!saved_servers) {
+            return;
+        }
+    }
+    for (uint32_t i = 0; i < saved_servers->len; i++) {
+        if (!strcmp(addr, saved_servers->array[i])) {
+            return;
+        }
+    }
+    append(saved_servers, strdup(addr));
+    list2 *tmp_list = init_list(1);
+    char *addr2 = strdup(addr);
+    append(tmp_list, addr2);
+    get_server_names(tmp_list, '=');
+    addr2 = tmp_list->array[0];
+    tmp_list->array[0] = NULL;
+    tmp_list->len--;
+    free_list(tmp_list);
+
+    FILE *f = fopen(configuration.saved_servers, "a");
+    if (!f) {
+        free(addr2);
+        return;
+    }
+    fprintf(f, "\n%s", addr2);
+    fclose(f);
+    free(addr2);
+}
+
+static void *save_address(void *addr_p) {
+    char *addr = (char *)addr_p;
+    if (!addr) {
+        return NULL;
+    }
+    if (!*addr || (strnlen(addr, 64) > 60)) {
+        free(addr);
+        return NULL;
+    }
+    _check_save(addr);
+    free(addr_p);
+    return NULL;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI save_address_wrapper(void *arg) {
+    save_address(arg);
+    return EXIT_SUCCESS;
+}
+#endif
 
 static void handle_method(struct MHD_Connection *connection, const char *address, uint8_t method, MethodArgs *args) {
     status_callback_params params = {.called = 0, .connection = connection, .mem_mode = MHD_RESPMEM_MUST_COPY};
@@ -405,13 +509,26 @@ static MHD_Result_t answer_to_connection(void *cls, struct MHD_Connection *conne
             response = MHD_create_response_from_buffer(0, (void *)empty_resp, MHD_RESPMEM_PERSISTENT);
             res_status = MHD_HTTP_NOT_FOUND;
         }
-        if (query.server) free(query.server);
 #ifdef __linux__
         if (pending_data) {
             pthread_t pt;
             pthread_create(&pt, NULL, &set_clipboard_thread_fn, NULL);
         }
 #endif
+        if (query.server) {
+            int should_free = 1;
+            if (handled && configuration.saved_servers) {
+#if defined(__linux__) || defined(__APPLE__)
+                pthread_t pt;
+                should_free = pthread_create(&pt, NULL, &save_address, query.server);
+#elif defined(_WIN32)
+                should_free = CreateThread(NULL, 0, save_address_wrapper, query.server, 0, NULL) == NULL;
+#endif
+            }
+            if (should_free) {
+                free(query.server);
+            }
+        }
         if (handled) return MHD_YES;
     } else {
         response = MHD_create_response_from_buffer(0, (void *)empty_resp, MHD_RESPMEM_PERSISTENT);
@@ -445,6 +562,17 @@ void start_web(void) {
     Sleep(INFINITE);
 #endif
     return;
+}
+
+void cleanup_web(void) {
+    if (http_daemon) {
+        MHD_stop_daemon(http_daemon);
+        http_daemon = NULL;
+    }
+    if (saved_servers) {
+        free_list(saved_servers);
+        saved_servers = NULL;
+    }
 }
 
 #endif

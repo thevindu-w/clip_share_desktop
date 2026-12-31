@@ -20,7 +20,11 @@
 #define CLIENTS_GUI_CLIENT_H_
 
 #ifndef NO_WEB
+
 extern void start_web(void);
+
+extern void cleanup_web(void);
+
 #endif
 
 #endif  // CLIENTS_GUI_CLIENT_H_
