@@ -35,15 +35,15 @@
 #include <utils/utils.h>
 
 #ifdef __linux__
-#include <pthread.h>
-#include <sys/wait.h>
 #endif
 
 #if defined(__linux__) || defined(__APPLE__)
 #include <arpa/inet.h>
+#include <pthread.h>
 #include <pwd.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #elif defined(_WIN32)
 #include <winsock2.h>
